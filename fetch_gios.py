@@ -1,4 +1,3 @@
-"""Pobiera bieżące pomiary ze stacji GIOŚ w województwie opolskim i zapisuje je do JSON."""
 import json
 from datetime import datetime
 from pathlib import Path
