@@ -31,7 +31,7 @@ for st in get("station/findAll")["Lista stacji pomiarowych"]:
             })
 
 OUT_DIR.mkdir(parents=True, exist_ok=True)
-now = datetime.now(ZoneInfo("Europe/Warsaw"))  # GIOŚ podaje czas polski
+now = datetime.now(ZoneInfo("Europe/Warsaw"))  # GIOS uses Polish local time
 out = OUT_DIR / f"gios_{WOJ.lower()}_{now:%Y%m%d_%H%M}.json"
 with open(out, "w", encoding="utf-8") as f:
     json.dump(rows, f, ensure_ascii=False, indent=1)
