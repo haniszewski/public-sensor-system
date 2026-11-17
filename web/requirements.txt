@@ -4,3 +4,4 @@ SQLAlchemy==2.0.40
 GeoAlchemy2==0.17.1
 psycopg[binary]==3.2.6
 shapely==2.1.0
+alembic==1.15.2

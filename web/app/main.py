@@ -1,20 +1,13 @@
 import json
-from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from sqlalchemy import func, select
 
-from . import models  # noqa: F401  (registers tables in Base.metadata)
-from .db import Base, SessionLocal, engine
+from . import models
+from .db import SessionLocal
 
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    Base.metadata.create_all(engine)
-    yield
-
-
-app = FastAPI(title="Public Sensor System", lifespan=lifespan)
+# tables are created by alembic migrations (see migrations/), not here
+app = FastAPI(title="Public Sensor System")
 
 
 @app.get("/health")
