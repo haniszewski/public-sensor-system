@@ -1,0 +1,40 @@
+html, body {
+  height: 100%;
+  margin: 0;
+  font-family: sans-serif;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 16px;
+  height: 48px;
+  background: #2c3e50;
+}
+
+header a {
+  color: white;
+  text-decoration: none;
+}
+
+header .logo {
+  font-weight: bold;
+}
+
+header nav a {
+  margin-left: 16px;
+}
+
+main {
+  flex: 1;
+}
+
+#map {
+  height: 100%;
+}
