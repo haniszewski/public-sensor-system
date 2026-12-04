@@ -25,5 +25,17 @@ services:
       db:
         condition: service_healthy
 
+  collector:
+    build: ./web
+    command: python -m app.collector
+    init: true
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sensors}:${POSTGRES_PASSWORD:-sensors}@db:5432/${POSTGRES_DB:-sensors}
+      COLLECT_CRON: ${COLLECT_CRON:?set COLLECT_CRON in .env}
+    depends_on:
+      web:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   pgdata:
