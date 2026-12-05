@@ -7,7 +7,7 @@ import requests
 
 API = "https://api.gios.gov.pl/pjp-api/v1/rest"
 OPOLE = (17.9226, 50.6681)  # Opole
-RADIUS_KM = 200
+RADIUS_KM = 102
 OUT_DIR = Path(__file__).parent / "temp" / "res"
 
 data = requests.get(f"{API}/station/findAll", params={"size": 500}, timeout=30).json()
