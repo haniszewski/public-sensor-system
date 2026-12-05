@@ -94,3 +94,24 @@ def load_measurements(
 
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+# python -m app.measurements --days 2
+# python -m app.measurements --from 2026-11-01 --to 2026-11-15 --sensors 52 53
+if __name__ == "__main__":
+    import argparse
+
+    p = argparse.ArgumentParser()
+    p.add_argument("--days", type=float, help="how many days back")
+    p.add_argument("--from", dest="start", type=datetime.fromisoformat)
+    p.add_argument("--to", dest="end", type=datetime.fromisoformat)
+    p.add_argument("--sensors", type=int, nargs="+", help="sensor ids, default all in db")
+    a = p.parse_args()
+
+    n = load_measurements(
+        start=a.start,
+        end=a.end,
+        lookback=timedelta(days=a.days) if a.days else None,
+        sensor_ids=a.sensors,
+    )
+    print(f"Loaded {n} measurements")
