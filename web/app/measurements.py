@@ -1,0 +1,96 @@
+import os
+from datetime import datetime, timedelta, timezone
+
+import requests
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
+
+from .db import SessionLocal
+from .models import Measurement, Sensor
+
+API = os.environ.get("GIOS_API_URL", "https://api.gios.gov.pl/pjp-api/v1/rest").rstrip("/")
+GIOS_ARCHIVE_TZ = timezone(timedelta(hours=2))
+MAX_SPAN = timedelta(days=366)  # API limit per request
+PAGE_SIZE = 500
+INSERT_BATCH = 5000
+
+_http = requests.Session()
+
+
+def _fmt(dt: datetime) -> str:
+    return dt.astimezone(GIOS_ARCHIVE_TZ).strftime("%Y-%m-%d %H:%M")
+
+
+# raw data of one sensor, all pages
+def fetch_sensor_data(sensor_id: int, start: datetime, end: datetime) -> list[dict]:
+    rows: list[dict] = []
+    chunk_start = start
+    while chunk_start < end:
+        chunk_end = min(chunk_start + MAX_SPAN, end)
+        page, total = 0, 1
+        while page < total:
+            r = _http.get(
+                f"{API}/archivalData/getDataBySensor/{sensor_id}",
+                params={"dateFrom": _fmt(chunk_start), "dateTo": _fmt(chunk_end), "size": PAGE_SIZE, "page": page},
+                timeout=30,
+            )
+            r.raise_for_status()
+            body = r.json()
+            rows.extend(body.get("Lista archiwalnych wyników pomiarów", []))
+            total = body.get("totalPages", 1)
+            page += 1
+        chunk_start = chunk_end
+    return rows
+
+
+# start..end or lookback, end = now, naive = utc
+def load_measurements(
+    *,
+    start: datetime | None = None,
+    end: datetime | None = None,
+    lookback: timedelta | None = None,
+    sensor_ids: list[int] | None = None,
+) -> int:
+    if (start is None) == (lookback is None):
+        raise ValueError("give either start or lookback")
+
+    end = _aware(end) if end else datetime.now(timezone.utc)
+    start = _aware(start) if start else end - lookback
+    if start >= end:
+        raise ValueError("start must be before end")
+
+    with SessionLocal() as s:
+        if sensor_ids is None:
+            sensor_ids = list(s.scalars(select(Sensor.id).where(Sensor.is_manual.is_(False))))
+
+        total = 0
+        for sid in sensor_ids:
+            try:
+                data = fetch_sensor_data(sid, start, end)
+            except requests.RequestException as e:
+                print(f"sensor {sid}: fetch failed: {e}", flush=True)
+                continue
+
+            values = {}  # dedupe by ts, last wins
+            for d in data:
+                ts = datetime.fromisoformat(d["Data"]).replace(tzinfo=GIOS_ARCHIVE_TZ)
+                values[ts] = {"sensor_id": sid, "ts": ts, "value": d["Wartość"]}
+            if not values:
+                continue
+
+            rows = list(values.values())
+            for i in range(0, len(rows), INSERT_BATCH):  # stay under pg's 65535 bind params
+                stmt = insert(Measurement).values(rows[i : i + INSERT_BATCH])
+                stmt = stmt.on_conflict_do_update(
+                    index_elements=[Measurement.sensor_id, Measurement.ts],
+                    set_={"value": stmt.excluded.value, "fetched_at": func.now()},
+                )
+                s.execute(stmt)
+            s.commit()
+            total += len(values)
+
+    return total
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)

@@ -19,6 +19,7 @@ services:
     build: ./web
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sensors}:${POSTGRES_PASSWORD:-sensors}@db:5432/${POSTGRES_DB:-sensors}
+      GIOS_API_URL: ${GIOS_API_URL:-https://api.gios.gov.pl/pjp-api/v1/rest}
     ports:
       - "${WEB_PORT:-8090}:8000"
     depends_on:
@@ -32,6 +33,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-sensors}:${POSTGRES_PASSWORD:-sensors}@db:5432/${POSTGRES_DB:-sensors}
       COLLECT_CRON: ${COLLECT_CRON:?set COLLECT_CRON in .env}
+      GIOS_API_URL: ${GIOS_API_URL:-https://api.gios.gov.pl/pjp-api/v1/rest}
     depends_on:
       web:
         condition: service_started
